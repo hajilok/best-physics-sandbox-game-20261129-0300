@@ -6,7 +6,7 @@ export const MATERIALS = {
   wood:   { color: '#b07a3e', dark: '#7d5426', light: '#d9a55e', breakStrain: 0.22, cost: 1, label: 'Beam' },
   steel:  { color: '#7e8ca3', dark: '#4c586e', light: '#aab6c8', breakStrain: 0.10, cost: 3, label: 'Steel' },
   rope:   { color: '#c9b183', dark: '#8f7c4e', light: '#e8d5a4', breakStrain: 0.80, cost: 1, label: 'Rope' },
-  stone:  { color: '#8d8578', dark: '#5f584d', light: '#b3aa99', breakStrain: 0.06, cost: 2, label: 'Block' },
+  stone:  { color: '#8d8578', dark: '#5f584d', light: '#b3aa99', breakStrain: 0.15, cost: 2, label: 'Block' },
   wheel:  { color: '#3d3a35', dark: '#221f1c', light: '#6b655c', breakStrain: 0.30, cost: 2, label: 'Wheel' },
   balloon:{ color: '#e2543e', dark: '#a83226', light: '#ff8a70', breakStrain: 0.60, cost: 2, label: 'Balloon' },
   ball:   { color: '#3e7de2', dark: '#24509e', light: '#7aa8f0', breakStrain: 0.30, cost: 1, label: 'Ball' },

@@ -158,7 +158,15 @@ export class PhysicsWorld {
         if (d2 < min * min && d2 > 0.0001) {
           const d = Math.sqrt(d2);
           const push = (min - d) / d * 0.5;
-          const wa = a.fixed ? 0 : 1, wb = b.fixed ? 0 : 1;
+          let wa = a.fixed ? 0 : 1, wb = b.fixed ? 0 : 1;
+          // A wheel rolling over jointed parts must mostly climb, not shove
+          // the joint down: otherwise the road sags into a pocket under the
+          // wheel and a cart jams on any point-built deck. The joint still
+          // takes a quarter of the push, so a heavy cart still loads the deck.
+          if (a.wheel !== b.wheel) {
+            if (a.wheel) { wa = 1; wb = b.fixed ? 0 : 0.25; }
+            else { wa = a.fixed ? 0 : 0.25; wb = 1; }
+          }
           const s = wa + wb || 1;
           a.x -= dx * push * (wa / s) * 2; a.y -= dy * push * (wa / s) * 2;
           b.x += dx * push * (wb / s) * 2; b.y += dy * push * (wb / s) * 2;

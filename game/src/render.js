@@ -30,13 +30,25 @@ export function drawSky(ctx, time) {
   ctx.beginPath(); ctx.arc(sx, sy, 34, 0, Math.PI * 2); ctx.fill();
   // Drifting clouds.
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  for (let i = 0; i < 5; i++) {
-    const cx = ((i * 280 + time * 12) % 1500) - 110;
-    const cy = 60 + i * 42;
+  for (let i = 0; i < 8; i++) {
+    const cx = ((i * 210 + time * 12) % 1500) - 110;
+    const cy = 48 + (i % 4) * 52;
     ctx.beginPath();
     ctx.ellipse(cx, cy, 62, 20, 0, 0, Math.PI * 2);
     ctx.ellipse(cx + 34, cy + 8, 44, 16, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // Birds crossing the sky.
+  ctx.strokeStyle = 'rgba(40,70,100,0.7)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const bx = ((i * 340 + time * 26 + 120) % 1400) - 60;
+    const by = 130 + i * 46;
+    ctx.beginPath();
+    ctx.moveTo(bx - 9, by);
+    ctx.quadraticCurveTo(bx - 3, by - 7, bx, by);
+    ctx.quadraticCurveTo(bx + 3, by - 7, bx + 9, by);
+    ctx.stroke();
   }
   // Distant hills.
   ctx.fillStyle = '#8fb573';
@@ -179,11 +191,8 @@ export function drawWorld(ctx, world, level, ui) {
     ctx.fillStyle = '#e2543e'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'left';
     ctx.fillText('BUILD ABOVE THIS LINE', 430, WORLD.groundY - 308);
   }
-  if (level.id === 'bridge') {
-    ctx.fillStyle = 'rgba(20,40,70,0.75)';
-    ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('▼ 340px GAP — bridge it! ▼', 640, WORLD.groundY + 46);
-  }
+  // (The gap label used to sit on the ground line here and print over the
+  // bridge deck and cart; the HUD goal already names the gap, so no label.)
   // Links under points.
   for (const l of world.links) if (!l.dead) drawBeam(ctx, l.a, l.b, l.kind);
   for (const p of world.points) if (!p.dead) drawPoint(ctx, p);

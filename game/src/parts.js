@@ -72,9 +72,11 @@ export function addCart(world, x, y, dir = 1) {
   const body = makePoint(x, y - 24, { r: 10, mass: 1.2, kind: 'wood' });
   w1.motorDir = dir; w2.motorDir = dir;
   world.addPoint(w1); world.addPoint(w2); world.addPoint(body);
-  world.addLink(makeLink(w1, w2, 'steel'));
-  world.addLink(makeLink(w1, body, 'steel'));
-  world.addLink(makeLink(w2, body, 'steel'));
+  // Wood links: the cart rolls over jointed decks, and steel's 0.10
+  // break strain snaps under the shove of every road joint it crosses.
+  world.addLink(makeLink(w1, w2, 'wood'));
+  world.addLink(makeLink(w1, body, 'wood'));
+  world.addLink(makeLink(w2, body, 'wood'));
   return { w1, w2, body, dir };
 }
 

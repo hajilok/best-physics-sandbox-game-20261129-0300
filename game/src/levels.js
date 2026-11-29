@@ -54,9 +54,9 @@ export function setupLevel(world, levelId) {
   } else {
     // Free play: flat ground, a few toys to knock over.
     world.addSegment(0, g, WORLD.w, g);
-    addBlock(world, 900, g - 22, 44);
-    addBlock(world, 900, g - 66, 44);
-    addBall(world, 300, g - 14, 16);
+    addBlock(world, 1150, g - 29, 44);
+    addBlock(world, 1150, g - 87, 44); // aligned above: corners rest on the block below
+    addBall(world, 150, g - 14, 16); // clear of the free-play chassis at x=300
     level.check = () => null;
   }
   return level;
@@ -75,78 +75,204 @@ export function gradeRun(level, partsUsed, breaks, timeSec) {
 
 // Preset builds used by ?shot= scenes (real game code, real physics).
 export function presetBridge(world) {
-  // A truss bridge across the gap: deck chord + lower chord + apex truss,
-  // cart already rolling on it.
-  const pts = [];
+  // A deep double-chord truss bridge across the gap: deck chord + lower chord
+  // + a tall apex truss with verticals, cart already rolling on it, cargo
+  // stacked on the near cliff so the scene reads built, not bare.
+  // Deck road: joints every 11px so the cart wheels roll on a smooth road
+  // instead of nesting between 44px truss joints and jamming.
+  const deck = [];
+  for (let x = 460; x <= 812; x += 11) {
+    // r=4: road points sit 11px apart, so r=6 would overlap its neighbour
+    // (contact 12 > 11) and shove the chain apart until its links snap.
+    const p = makePoint(x, WORLD.groundY, { r: 4, mass: 1, kind: 'wood' });
+    world.addPoint(p); deck.push(p);
+  }
+  for (let i = 0; i < deck.length - 1; i++) world.addLink(makeLink(deck[i], deck[i + 1], 'wood'));
+  const pts = []; // truss joints: every 4th road point (44px spacing)
   const low = [];
+  const top = [];
   for (let i = 0; i <= 8; i++) {
-    const x = 460 + i * 44;
-    const p = makePoint(x, WORLD.groundY, { r: 6, mass: 1, kind: 'wood' });
-    world.addPoint(p); pts.push(p);
-    const q = makePoint(x, WORLD.groundY + 26, { r: 6, mass: 1, kind: 'wood' });
+    const p = deck[i * 4]; pts.push(p);
+    const q = makePoint(460 + i * 44, WORLD.groundY + 26, { r: 6, mass: 1, kind: 'wood' });
     world.addPoint(q); low.push(q);
     world.addLink(makeLink(p, q, 'wood'));
   }
   for (let i = 0; i < 8; i++) {
-    world.addLink(makeLink(pts[i], pts[i + 1], 'wood'));
     world.addLink(makeLink(low[i], low[i + 1], 'wood'));
     world.addLink(makeLink(pts[i], low[i + 1], 'wood'));
   }
   for (let i = 0; i < 7; i++) {
-    const apex = makePoint(482 + i * 44, WORLD.groundY - 52, { r: 6, mass: 1, kind: 'wood' });
+    // -72, not -52: the cart cabin's top clears the apex by 16px; at -52
+    // the cabin (r=10) overlaps the apex joints and the cart wedges under
+    // its own truss on the first span.
+    const apex = makePoint(482 + i * 44, WORLD.groundY - 72, { r: 6, mass: 1, kind: 'wood' });
     world.addPoint(apex);
     world.addLink(makeLink(pts[i], apex, 'wood'));
     world.addLink(makeLink(pts[i + 1], apex, 'wood'));
   }
-  // Anchor ends to the cliffs.
-  const a1 = makePoint(470, WORLD.groundY, { r: 6, fixed: true, kind: 'wood' });
-  const a2 = makePoint(810, WORLD.groundY, { r: 6, fixed: true, kind: 'wood' });
-  world.addPoint(a1); world.addPoint(a2);
-  world.addLink(makeLink(a1, pts[0], 'steel'));
-  world.addLink(makeLink(a2, pts[8], 'steel'));
+  // Tall top chord + verticals: the truss reads as a real structure.
+  for (let i = 0; i <= 8; i++) {
+    const x = 460 + i * 44;
+    const t = makePoint(x, WORLD.groundY - 96, { r: 6, mass: 1, kind: 'wood' });
+    world.addPoint(t); top.push(t);
+    world.addLink(makeLink(pts[i], t, 'wood'));
+  }
+  for (let i = 0; i < 8; i++) {
+    world.addLink(makeLink(top[i], top[i + 1], 'wood'));
+    world.addLink(makeLink(top[i], pts[i + 1], 'wood'));
+  }
+  // Hang every road point from the top chord: without hangers the road
+  // sags into a pocket under the cart and the wheels jam in it.
+  for (const d of deck) {
+    let best = top[0], bd = Infinity;
+    for (const t of top) { const dd = Math.abs(t.x - d.x); if (dd < bd) { bd = dd; best = t; } }
+    world.addLink(makeLink(d, best, 'wood'));
+  }
+  // Anchor the deck ends to the cliffs by fixing the end joints themselves
+  // (a separate anchor point 2px away makes a near-zero link that snaps).
+  pts[0].fixed = true; pts[8].fixed = true;
+  // The first road point past the left cliff edge sits 1px beyond the ground
+  // segment's end, and the segment-end collision shoves it 3px sideways on
+  // step 0 — enough to snap the 11px road links. Pin it like the joint.
+  deck[1].fixed = true;
+  // Cargo waiting on the near cliff + a ball ready to roll.
+  addBlock(world, 380, WORLD.groundY - 29, 44);
+  addBlock(world, 320, WORLD.groundY - 29, 44);
+  addBlock(world, 380, WORLD.groundY - 87, 44); // aligned above: corners rest on the block below
+  addBall(world, 250, WORLD.groundY - 14, 16);
   const cart = addCart(world, 560, WORLD.groundY - 16, 1);
   return { cart };
 }
 
 export function presetTower(world) {
-  // A tall block-and-beam tower mid-collapse: top leaning, one beam snapped.
+  // A tall block-and-beam tower mid-collapse: seven rows, cross-braced, top
+  // leaning, beams snapping, a second small tower beside it, wrecking balls
+  // smashing in and dust everywhere.
   const g = WORLD.groundY;
   const base = [];
-  for (let row = 0; row < 5; row++) {
+  for (let row = 0; row < 7; row++) {
     const y = g - 22 - row * 44;
     const rowPts = [];
-    for (let col = 0; col < 3; col++) {
-      const p = makePoint(560 + col * 44, y, { r: 7, mass: 2.2, kind: 'stone' });
+    for (let col = 0; col < 4; col++) {
+      const p = makePoint(520 + col * 44, y, { r: 7, mass: 2.2, kind: 'stone' });
       world.addPoint(p); rowPts.push(p);
     }
-    for (let i = 0; i < 2; i++) world.addLink(makeLink(rowPts[i], rowPts[i + 1], 'stone'));
+    for (let i = 0; i < 3; i++) world.addLink(makeLink(rowPts[i], rowPts[i + 1], 'stone'));
     if (row > 0) {
-      for (let i = 0; i < 3; i++) world.addLink(makeLink(base[row - 1][i], rowPts[i], 'wood'));
+      for (let i = 0; i < 4; i++) world.addLink(makeLink(base[row - 1][i], rowPts[i], 'wood'));
+      // Cross-bracing between rows.
+      for (let i = 0; i < 3; i++) world.addLink(makeLink(base[row - 1][i], rowPts[i + 1], 'wood'));
     }
     base.push(rowPts);
   }
-  // Leaning top beam + a loose ball smashing in.
-  const top = makePoint(648, g - 260, { r: 6, mass: 1, kind: 'wood' });
+  // Leaning top beams + wrecking balls smashing in.
+  const top = makePoint(640, g - 330, { r: 6, mass: 1, kind: 'wood' });
   world.addPoint(top);
-  world.addLink(makeLink(base[4][2], top, 'wood'));
-  addBall(world, 760, g - 320, 18);
+  world.addLink(makeLink(base[6][3], top, 'wood'));
+  const top2 = makePoint(600, g - 352, { r: 6, mass: 1, kind: 'wood' });
+  world.addPoint(top2);
+  world.addLink(makeLink(base[6][2], top2, 'wood'));
+  world.addLink(makeLink(top, top2, 'wood'));
+  addBall(world, 780, g - 380, 20);
+  addBall(world, 830, g - 260, 16);
+  // Second small tower to the right, already shedding blocks.
+  const small = [];
+  for (let row = 0; row < 3; row++) {
+    const y = g - 22 - row * 44;
+    const rowPts = [];
+    for (let col = 0; col < 2; col++) {
+      const p = makePoint(880 + col * 44, y, { r: 7, mass: 2.2, kind: 'stone' });
+      world.addPoint(p); rowPts.push(p);
+    }
+    world.addLink(makeLink(rowPts[0], rowPts[1], 'stone'));
+    if (row > 0) {
+      world.addLink(makeLink(small[row - 1][0], rowPts[0], 'wood'));
+      world.addLink(makeLink(small[row - 1][1], rowPts[1], 'wood'));
+    }
+    small.push(rowPts);
+  }
   addWheel(world, 420, g - 16, 16);
+  addBall(world, 340, g - 14, 14);
   return {};
 }
 
 export function presetFerry(world) {
-  // Balloon raft mid-flight over the gap, flag ahead on the far cliff.
+  // A big balloon raft mid-flight over the gap, flag ahead on the far cliff:
+  // five-point gondola, four balloons, a stone cargo block slung underneath,
+  // and a small two-balloon scout craft trailing behind.
   const g = WORLD.groundY;
   const raft = [];
-  for (let i = 0; i < 3; i++) {
-    const p = makePoint(430 + i * 46, g - 190, { r: 7, mass: 1, kind: 'wood' });
+  for (let i = 0; i < 5; i++) {
+    const p = makePoint(400 + i * 46, g - 190, { r: 7, mass: 1, kind: 'wood' });
     world.addPoint(p); raft.push(p);
   }
-  world.addLink(makeLink(raft[0], raft[1], 'wood'));
-  world.addLink(makeLink(raft[1], raft[2], 'wood'));
+  for (let i = 0; i < 4; i++) world.addLink(makeLink(raft[i], raft[i + 1], 'wood'));
+  world.addLink(makeLink(raft[0], raft[2], 'wood'));
+  world.addLink(makeLink(raft[2], raft[4], 'wood'));
   addBalloon(world, raft[0].x, raft[0].y);
-  addBalloon(world, raft[2].x, raft[2].y);
-  addBall(world, raft[1].x, raft[1].y - 30, 12);
+  addBalloon(world, raft[1].x, raft[1].y);
+  addBalloon(world, raft[3].x, raft[3].y);
+  addBalloon(world, raft[4].x, raft[4].y);
+  addBall(world, raft[2].x, raft[2].y - 30, 12);
+  // Cargo block slung under the gondola.
+  const cargo = makePoint(raft[2].x, g - 130, { r: 7, mass: 2.2, kind: 'stone' });
+  world.addPoint(cargo);
+  world.addLink(makeLink(cargo, raft[2], 'rope'));
+  // Trailing scout craft: two balloons, two beams, one ball.
+  // Start low: from g-160 the scout rises behind the HUD panel by step 50.
+  const s1 = makePoint(280, g - 60, { r: 7, mass: 1, kind: 'wood' });
+  const s2 = makePoint(326, g - 60, { r: 7, mass: 1, kind: 'wood' });
+  world.addPoint(s1); world.addPoint(s2);
+  world.addLink(makeLink(s1, s2, 'wood'));
+  addBalloon(world, s1.x, s1.y);
+  addBalloon(world, s2.x, s2.y);
+  // Ball slung under the scout on a rope, so it flies with the craft
+  // instead of dropping to the ground behind the toolbar.
+  const scoutBall = makePoint(303, g - 40, { r: 10, mass: 2.5, kind: 'ball' });
+  world.addPoint(scoutBall);
+  world.addLink(makeLink(scoutBall, s1, 'rope'));
   addWheel(world, 240, g - 16, 16);
+  addBall(world, 160, g - 14, 14);
+  return {};
+}
+
+// Free-play junkyard machine: a wheel-driven chassis ramming a block tower,
+// balls lined up to scatter, a balloon lifting a platform — pure sandbox chaos.
+export function presetFree(world) {
+  const g = WORLD.groundY;
+  // Chassis: two motor wheels + beam frame + balloon on top.
+  const w1 = makePoint(300, g - 16, { r: 16, mass: 1.6, kind: 'wheel', wheel: true, motor: true });
+  const w2 = makePoint(380, g - 16, { r: 16, mass: 1.6, kind: 'wheel', wheel: true, motor: true });
+  w1.motorDir = 1; w2.motorDir = 1;
+  const b1 = makePoint(300, g - 60, { r: 6, mass: 1, kind: 'wood' });
+  const b2 = makePoint(380, g - 60, { r: 6, mass: 1, kind: 'wood' });
+  for (const p of [w1, w2, b1, b2]) world.addPoint(p);
+  world.addLink(makeLink(w1, w2, 'wood')); // steel snaps on the first bump
+  world.addLink(makeLink(w1, b1, 'wood'));
+  world.addLink(makeLink(w2, b2, 'wood'));
+  world.addLink(makeLink(b1, b2, 'wood'));
+  world.addLink(makeLink(w1, b2, 'wood'));
+  addBalloon(world, b1.x, b1.y);
+  // Two block columns in the chassis's path, 80px apart so no corners
+  // coincide, rows 58px apart so each upper corner rests on the one below.
+  addBlock(world, 600, g - 29, 44);
+  addBlock(world, 680, g - 29, 44);
+  addBlock(world, 600, g - 87, 44);
+  addBlock(world, 680, g - 87, 44);
+  // Balls lined up to scatter + a second wheel.
+  addBall(world, 760, g - 14, 16);
+  addBall(world, 820, g - 14, 14);
+  addBall(world, 880, g - 12, 12);
+  addWheel(world, 960, g - 16, 16);
+  // A rope-slung ball swinging from a beam tripod.
+  const t1 = makePoint(1020, g, { r: 6, mass: 1, kind: 'wood' });
+  const t2 = makePoint(1100, g, { r: 6, mass: 1, kind: 'wood' });
+  const apex = makePoint(1060, g - 150, { r: 6, mass: 1, kind: 'wood' });
+  for (const p of [t1, t2, apex]) world.addPoint(p);
+  world.addLink(makeLink(t1, apex, 'wood'));
+  world.addLink(makeLink(t2, apex, 'wood'));
+  const swing = makePoint(1060, g - 70, { r: 12, mass: 2.5, kind: 'ball' });
+  world.addPoint(swing);
+  world.addLink(makeLink(apex, swing, 'rope'));
   return {};
 }
