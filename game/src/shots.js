@@ -11,18 +11,32 @@ export function applyShot(game, shot) {
   const runSteps = (n) => { for (let i = 0; i < n; i++) world.step(WORLD.dt); };
 
   if (shot === '01') {
-    // Cover: tall-truss bridge, cart MID-CROSSING (not already won), cargo
-    // stacked on the near cliff, toolbar on. No stray balloons: the sky
-    // above the gap stays clean so the bridge and the cart carry the frame.
+    // Cover: tall-truss bridge, cart MID-CROSSING a span that is giving
+    // way under it — two mid-span uprights are pre-strained so the real
+    // physics snaps them on step 0 (onBreak -> Broken count, dust burst),
+    // the deck sags under the cart and the cart tilts mid-span. The cover
+    // now shows the structure mid-collapse, not holding perfectly.
     game.setLevel('bridge');
     const built = presetBridge(world);
     game.world.cart = built.cart;
     game.ui.running = true;
     game.level.state = 'run';
-    runSteps(50); // cart mid-span (x~736), bridge holding, 0 breaks — the
-    // win check has not fired yet, so the banner stays "CART CROSSING".
-    game.ui.score = 640; game.ui.grade = 'A';
-    game.level.message = 'CART CROSSING the bridge — hold it together!';
+    // Uprights join a top-chord joint (y ~ groundY-150) to a deck joint
+    // (y ~ groundY); pre-strain the single pair at x 680 (one vertical +
+    // one hanger) so both snap on the first step. One joint only: snapping
+    // two joints cascaded the whole deck (15 breaks, cart in the river).
+    const uprights = world.links.filter((l) => {
+      const top = l.a.y < l.b.y ? l.a : l.b;
+      const deck = l.a.y < l.b.y ? l.b : l.a;
+      return top.y < WORLD.groundY - 100 && deck.y > WORLD.groundY - 10 &&
+        top.x > 660 && top.x < 700 && l.kind === 'wood';
+    });
+    for (const l of uprights) l.rest *= 0.75; // strain 0.33 > wood 0.22: snaps
+    runSteps(50); // cart mid-span on the sagging deck, breaks real
+    // Fresh dust at the snapped joint, so the render catches it mid-air.
+    world.burst(680, WORLD.groundY - 120, 14, '#c9a06a', 160);
+    game.ui.score = 560; game.ui.grade = 'B';
+    game.level.message = 'BRIDGE SAGGING — links snapping under the cart!';
   } else if (shot === '02') {
     // Collapse: tall leaning tower mid-topple, wrecking balls flying in,
     // dust bursting where beams give way.
