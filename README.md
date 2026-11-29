@@ -1,8 +1,8 @@
 # Tinkerfall — Build it, break it, fly it: a beam-and-balloon physics sandbox
 
 [![make.fun · best-physics-sandbox-game-20261129-0300](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?ref=41fw6r6c)
-[![rank](https://make.fun/badge/rank/hajilok/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?ref=41fw6r6c)
-[![reward](https://make.fun/badge/reward/hajilok/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?ref=41fw6r6c)
+[![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/hajilok/best-physics-sandbox-game-20261129-0300/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?ref=41fw6r6c)
+[![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/hajilok/best-physics-sandbox-game-20261129-0300/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?ref=41fw6r6c)
 
 **Tinkerfall** is an original 2D physics sandbox. Drag beams, steel, ropes, blocks,
 wheels, balloons and balls into structures and vehicles, then press SPACE and watch
