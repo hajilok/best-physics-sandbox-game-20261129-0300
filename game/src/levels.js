@@ -101,15 +101,10 @@ export function presetBridge(world) {
     world.addLink(makeLink(low[i], low[i + 1], 'wood'));
     world.addLink(makeLink(pts[i], low[i + 1], 'wood'));
   }
-  for (let i = 0; i < 7; i++) {
-    // -130, not -72: a tall apex truss fills the frame and reads as a real
-    // bridge; the cart cabin clears it by far more than at -72.
-    const apex = makePoint(482 + i * 44, WORLD.groundY - 130, { r: 6, mass: 1, kind: 'wood' });
-    world.addPoint(apex);
-    world.addLink(makeLink(pts[i], apex, 'wood'));
-    world.addLink(makeLink(pts[i + 1], apex, 'wood'));
-  }
-  // Tall top chord + verticals: the truss reads as a real structure.
+  // Tall top chord + verticals: the truss reads as a real structure, with
+  // sky visible through the open panels instead of a solid lattice wall.
+  // (An earlier apex truss filled the same band with crossing diagonals
+  // and made the bridge read as a solid brown wall — removed.)
   for (let i = 0; i <= 8; i++) {
     const x = 460 + i * 44;
     const t = makePoint(x, WORLD.groundY - 150, { r: 6, mass: 1, kind: 'wood' });
@@ -120,11 +115,11 @@ export function presetBridge(world) {
     world.addLink(makeLink(top[i], top[i + 1], 'wood'));
     world.addLink(makeLink(top[i], pts[i + 1], 'wood'));
   }
-  // Hang every second road point from the top chord: hangers on every point
-  // turn the truss into a solid brown wall; every other point still holds
-  // the road (verified: 0 breaks, cart crosses by step 70) and the deck
+  // Hang every fourth road point from the top chord: hangers on every point
+  // turn the truss into a solid brown wall; every fourth point still holds
+  // the road (verified: 0 breaks, cart mid-span by step 50) and the deck
   // sags a few px under the cart, which reads as weight.
-  for (let i = 0; i < deck.length; i += 2) {
+  for (let i = 0; i < deck.length; i += 4) {
     const d = deck[i];
     let best = top[0], bd = Infinity;
     for (const t of top) { const dd = Math.abs(t.x - d.x); if (dd < bd) { bd = dd; best = t; } }
@@ -191,13 +186,15 @@ export function presetTower(world) {
   wb2.px = wb2.x - 10; // ~600 px/s to the right
   // Second small tower to the right, already shedding blocks. It stands
   // clear of the main tower's landing zone (x ~800-900): at 880 the falling
-  // tower lands on it and the soft landing snaps nothing.
+  // tower lands on it and the soft landing snaps nothing. Kept at x ~900 so
+  // the whole structure stays inside the shot-02 frame (at 1010 its right
+  // column was cut off by the frame edge).
   const small = [];
   for (let row = 0; row < 3; row++) {
     const y = g - 22 - row * 44;
     const rowPts = [];
     for (let col = 0; col < 2; col++) {
-      const p = makePoint(1010 + col * 44, y, { r: 7, mass: 2.2, kind: 'stone' });
+      const p = makePoint(900 + col * 44, y, { r: 7, mass: 2.2, kind: 'stone' });
       world.addPoint(p); rowPts.push(p);
     }
     world.addLink(makeLink(rowPts[0], rowPts[1], 'stone'));
@@ -261,54 +258,58 @@ export function presetFerry(world) {
   return {};
 }
 
-// Free-play junkyard machine: a wheel-driven chassis ramming a block tower,
-// balls lined up to scatter, a balloon lifting a ball in the sky, a rope ball
-// swinging from a beam tripod — pure sandbox chaos.
+// Free-play mast rig: ONE machine, not a junkyard — a motor-wheel chassis
+// with a tall mast, a ball perched on the masthead crossbar and a rope-slung
+// ball swinging from the mast, mid-drive into a block tower. The chassis
+// stops at the tower, the mast whips forward, the perched ball bounces off
+// and a steel masthead link snaps — one coherent build, mid-action.
 export function presetFree(world) {
   const g = WORLD.groundY;
-  // Chassis: two motor wheels + beam frame. NO balloon on the chassis: one
-  // balloon lifts the front wheel, tilts the frame and stalls the drive
-  // before it ever reaches the tower (verified in the headless sim).
   const w1 = makePoint(300, g - 16, { r: 16, mass: 1.6, kind: 'wheel', wheel: true, motor: true });
   const w2 = makePoint(380, g - 16, { r: 16, mass: 1.6, kind: 'wheel', wheel: true, motor: true });
   w1.motorDir = 1; w2.motorDir = 1;
   const b1 = makePoint(300, g - 60, { r: 6, mass: 1, kind: 'wood' });
   const b2 = makePoint(380, g - 60, { r: 6, mass: 1, kind: 'wood' });
   for (const p of [w1, w2, b1, b2]) world.addPoint(p);
-  world.addLink(makeLink(w1, w2, 'wood')); // steel snaps on the first bump
+  world.addLink(makeLink(w1, w2, 'wood'));
   world.addLink(makeLink(w1, b1, 'wood'));
   world.addLink(makeLink(w2, b2, 'wood'));
   world.addLink(makeLink(b1, b2, 'wood'));
   world.addLink(makeLink(w1, b2, 'wood'));
-  // Two block columns in the chassis's path, 80px apart so no corners
-  // coincide, rows 58px apart so each upper corner rests on the one below.
-  addBlock(world, 600, g - 29, 44);
-  addBlock(world, 680, g - 29, 44);
-  addBlock(world, 600, g - 87, 44);
-  addBlock(world, 680, g - 87, 44);
-  // One ball in the chassis's path: it gets shoved into the tower ahead.
-  addBall(world, 540, g - 14, 16);
-  // Balls lined up to scatter + a second wheel.
-  addBall(world, 760, g - 14, 16);
-  addBall(world, 820, g - 14, 14);
-  addBall(world, 880, g - 12, 12);
-  addWheel(world, 960, g - 16, 16);
-  // A lone balloon lifting a ball in the sky (one balloon + one ball rises
-  // slowly; two balloons on a platform fly off the top of the screen).
-  // Two balloons on this one ball ALSO fly it off the top by step 105
-  // (verified: ball gone, ropes snapped) — one balloon is the right lift.
-  addBall(world, 1020, g - 100, 12);
-  addBalloon(world, 1020, g - 100);
-  // A rope-slung ball swinging from a beam tripod with ANCHORED feet: free
-  // feet let the swing ball drag the whole tripod flat along the ground.
-  const t1 = makePoint(1120, g, { r: 6, mass: 1, kind: 'wood', fixed: true });
-  const t2 = makePoint(1200, g, { r: 6, mass: 1, kind: 'wood', fixed: true });
-  const apex = makePoint(1160, g - 150, { r: 6, mass: 1, kind: 'wood' });
-  for (const p of [t1, t2, apex]) world.addPoint(p);
-  world.addLink(makeLink(t1, apex, 'wood'));
-  world.addLink(makeLink(t2, apex, 'wood'));
-  const swing = makePoint(1160, g - 70, { r: 12, mass: 2.5, kind: 'ball' });
+  // Tall mast: spine above the chassis middle, A-frame legs to the frame.
+  const m1 = makePoint(340, g - 110, { r: 6, mass: 1, kind: 'wood' });
+  const m2 = makePoint(340, g - 160, { r: 6, mass: 1, kind: 'wood' });
+  const m3 = makePoint(340, g - 210, { r: 6, mass: 1, kind: 'wood' });
+  const c1 = makePoint(300, g - 210, { r: 6, mass: 1, kind: 'wood' });
+  const c2 = makePoint(380, g - 210, { r: 6, mass: 1, kind: 'wood' });
+  for (const p of [m1, m2, m3, c1, c2]) world.addPoint(p);
+  world.addLink(makeLink(b1, m1, 'wood'));
+  world.addLink(makeLink(b2, m1, 'wood'));
+  world.addLink(makeLink(m1, m2, 'wood'));
+  world.addLink(makeLink(m2, m3, 'wood'));
+  world.addLink(makeLink(b1, c1, 'wood'));
+  world.addLink(makeLink(b2, c2, 'wood'));
+  // Masthead crossbar on STEEL links: the whip when the chassis stops snaps
+  // one of them (verified in the headless sim: breaks start at the impact).
+  world.addLink(makeLink(m3, c1, 'steel'));
+  world.addLink(makeLink(m3, c2, 'steel'));
+  world.addLink(makeLink(c1, c2, 'wood'));
+  // Ball perched on the crossbar: bounces off forward when the mast whips.
+  addBall(world, 340, g - 238, 14);
+  // Rope-slung ball swinging from the mast, part of the same machine.
+  const swing = makePoint(410, g - 120, { r: 12, mass: 2.5, kind: 'ball' });
   world.addPoint(swing);
-  world.addLink(makeLink(apex, swing, 'rope'));
+  world.addLink(makeLink(m2, swing, 'rope'));
+  // One block tower in the rig's path, three rows high, 80px column gap
+  // so no corners coincide, rows 58px apart so each upper corner rests
+  // on the one below.
+  addBlock(world, 620, g - 29, 44);
+  addBlock(world, 700, g - 29, 44);
+  addBlock(world, 620, g - 87, 44);
+  addBlock(world, 700, g - 87, 44);
+  addBlock(world, 620, g - 145, 44);
+  addBlock(world, 700, g - 145, 44);
+  // One ball in the rig's path: it gets shoved into the tower ahead.
+  addBall(world, 540, g - 14, 16);
   return {};
 }

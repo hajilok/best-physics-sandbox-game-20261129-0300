@@ -13,8 +13,8 @@ export const SHOT_CAMERAS = {
   // flag, the cart and the near-cliff cargo in frame.
   '01': { cx: 680, cy: 505, zoom: 1.35, dx: -120, dy: 0 },
   '02': { cx: 640, cy: 470, zoom: 1.35, dx: 0, dy: 0 },
-  '03': { cx: 780, cy: 490, zoom: 1.3, dx: -40, dy: 0 },
-  '04': { cx: 760, cy: 530, zoom: 1.35, dx: -100, dy: 0 },
+  '03': { cx: 1000, cy: 480, zoom: 1.5, dx: -50, dy: 0 },
+  '04': { cx: 560, cy: 520, zoom: 1.5, dx: 0, dy: 0 },
 };
 
 export function shotCamera(shot) {
