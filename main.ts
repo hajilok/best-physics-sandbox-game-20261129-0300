@@ -140,15 +140,22 @@ function dossierRefusals(dir: string, root: 'game' | 'app', caps: DossierCaps): 
       if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name)) found.push(`dossier: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters, not starting with . or -`);
       const bytes = lstatSync(path).size;
       if (bytes > maxShotBytes) found.push(`dossier cap: screenshots/${name} is ${n(bytes)} bytes (max ${n(maxShotBytes)})`);
-      const head = Buffer.alloc(8);
+      // Screenshots also carry pixel caps (long side at most 1280, short side
+      // at least 480): read the PNG IHDR (width/height at bytes 16-23)
+      // instead of trusting the file size alone.
+      const head = Buffer.alloc(24);
       const fd = openSync(path, 'r');
       try {
-        readSync(fd, head, 0, 8, 0);
+        readSync(fd, head, 0, 24, 0);
       } finally {
         closeSync(fd);
       }
-      if (!head.equals(png) && !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) {
+      if (!head.subarray(0, 8).equals(png) && !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) {
         found.push(`dossier: screenshots/${name} is neither a PNG nor a JPEG (screenshots/ holds only the images: keep a file such as shots.json beside it)`);
+      } else if (head.subarray(0, 8).equals(png)) {
+        const w = head.readUInt32BE(16), h = head.readUInt32BE(20);
+        if (Math.max(w, h) > 1280) found.push(`dossier cap: screenshots/${name} is ${n(w)}x${n(h)} (long side max 1280)`);
+        if (Math.min(w, h) < 480) found.push(`dossier cap: screenshots/${name} is ${n(w)}x${n(h)} (short side min 480)`);
       }
     }
   }

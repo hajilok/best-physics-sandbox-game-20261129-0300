@@ -3,11 +3,13 @@
 // of the game code itself — never a mock-up.
 import { WORLD } from './config.js';
 import { setupLevel, presetBridge, presetTower, presetFerry, presetFree } from './levels.js';
-import { addBlock, addBall, addBeam } from './parts.js';
+import { addBlock, addBall, addBeam, addBalloon } from './parts.js';
 import { makePoint, makeLink } from './physics.js';
+import { shotCamera } from './camera.js';
 
 export function applyShot(game, shot) {
   const world = game.world;
+  game.camera = shotCamera(shot);
   const runSteps = (n) => { for (let i = 0; i < n; i++) world.step(WORLD.dt); };
 
   if (shot === '01') {
@@ -16,6 +18,14 @@ export function applyShot(game, shot) {
     game.setLevel('bridge');
     const built = presetBridge(world);
     game.world.cart = built.cart;
+    // Balloon-lifted balls in the open sky above the gap and the near cliff:
+    // the zoomed cover frame still has sky at the top, and it should hold
+    // flying parts, not blank blue. One balloon lifts one ball slowly, so
+    // after 82 steps they have only risen ~60px and stay in frame.
+    addBall(world, 1000, 400, 12);
+    addBalloon(world, 1000, 400);
+    addBall(world, 340, 360, 12);
+    addBalloon(world, 340, 360);
     game.ui.running = true;
     game.level.state = 'run';
     runSteps(82); // cart crosses (x~947) and the level's real win check
@@ -45,6 +55,11 @@ export function applyShot(game, shot) {
     // underneath, scout craft trailing.
     game.setLevel('ferry');
     presetFerry(world);
+    // A third tiny craft high on the left: the ferry frame is mostly sky
+    // and the raft alone is small — a balloon ball trailing in the wind
+    // fills the upper third with a second flying machine.
+    addBall(world, 520, 300, 12);
+    addBalloon(world, 520, 300);
     game.ui.running = true;
     game.level.state = 'run';
     game.level.message = 'SKY FERRY airborne — to the flag!';
@@ -61,6 +76,10 @@ export function applyShot(game, shot) {
     game.level.state = 'run';
     game.level.message = 'FREE PLAY — build it, break it, build it better!';
     runSteps(105); // chassis buried in the first tower's debris, blocks tumbling
+    // Fresh dust where the chassis hits the tower and at the swinging
+    // tripod, so the render catches the impact mid-air.
+    world.burst(640, WORLD.groundY - 60, 16, '#c9a06a', 150);
+    world.burst(1160, WORLD.groundY - 90, 10, '#b9a888', 120);
     // Breaks shown are the real count from the run; score/grade stay staged.
     game.ui.score = 860; game.ui.grade = 'A';
   }

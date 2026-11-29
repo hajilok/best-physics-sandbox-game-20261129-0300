@@ -1,6 +1,7 @@
 // Renderer: sky, hills, textured ground and materials, particles, HUD and
 // toolbar — all drawn on one canvas so screenshots show the real game.
 import { WORLD, MATERIALS, TOOLS, LEVELS } from './config.js';
+import { applyCamera } from './camera.js';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -18,7 +19,9 @@ export function drawSky(ctx, time) {
   sky.addColorStop(0.55, '#bfe3f2');
   sky.addColorStop(1, '#f6e3b4');
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+  // Oversized fill: the shot camera zooms the world layer, so the sky must
+  // cover world coordinates outside the 1280x720 frame too.
+  ctx.fillRect(-600, -600, WORLD.w + 1200, WORLD.h + 1200);
   // Sun with glow.
   const sx = 1120, sy = 90;
   const glow = ctx.createRadialGradient(sx, sy, 10, sx, sy, 120);
@@ -50,17 +53,18 @@ export function drawSky(ctx, time) {
     ctx.quadraticCurveTo(bx + 3, by - 7, bx + 9, by);
     ctx.stroke();
   }
-  // Distant hills.
+  // Distant hills (drawn past the frame edges so a zoomed camera never
+  // shows a gap at the sides).
   ctx.fillStyle = '#8fb573';
   ctx.beginPath();
-  ctx.moveTo(0, 560);
-  for (let x = 0; x <= WORLD.w; x += 80) ctx.lineTo(x, 540 + Math.sin(x * 0.008) * 34);
-  ctx.lineTo(WORLD.w, WORLD.h); ctx.lineTo(0, WORLD.h); ctx.closePath(); ctx.fill();
+  ctx.moveTo(-600, 560);
+  for (let x = -600; x <= WORLD.w + 600; x += 80) ctx.lineTo(x, 540 + Math.sin(x * 0.008) * 34);
+  ctx.lineTo(WORLD.w + 600, WORLD.h); ctx.lineTo(-600, WORLD.h); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#6f9e5e';
   ctx.beginPath();
-  ctx.moveTo(0, 600);
-  for (let x = 0; x <= WORLD.w; x += 80) ctx.lineTo(x, 585 + Math.sin(x * 0.011 + 2) * 22);
-  ctx.lineTo(WORLD.w, WORLD.h); ctx.lineTo(0, WORLD.h); ctx.closePath(); ctx.fill();
+  ctx.moveTo(-600, 600);
+  for (let x = -600; x <= WORLD.w + 600; x += 80) ctx.lineTo(x, 585 + Math.sin(x * 0.011 + 2) * 22);
+  ctx.lineTo(WORLD.w + 600, WORLD.h); ctx.lineTo(-600, WORLD.h); ctx.closePath(); ctx.fill();
 }
 
 export function drawGround(ctx, world) {
@@ -76,6 +80,16 @@ export function drawGround(ctx, world) {
       ctx.fillRect(x, s.y1 + 2, 5, 9);
       ctx.fillRect(x + 16, s.y1 + 6, 4, 7);
     }
+    // Grass tufts poking above the turf line + pebbles in the dirt, so the
+    // ground reads as terrain rather than a flat brown slab.
+    ctx.fillStyle = '#3f7031';
+    for (let x = x1 + 20; x < x2; x += 52) {
+      ctx.beginPath();
+      ctx.moveTo(x, s.y1 + 1); ctx.lineTo(x + 3, s.y1 - 8); ctx.lineTo(x + 6, s.y1 + 1);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    for (let x = x1 + 30; x < x2; x += 74) ctx.fillRect(x, s.y1 + 48 + ((x * 11) % 30), 5, 3);
     // Dirt speckles.
     ctx.fillStyle = 'rgba(0,0,0,0.18)';
     for (let x = x1 + 8; x < x2; x += 26) ctx.fillRect(x, s.y1 + 26 + ((x * 7) % 40), 6, 4);
@@ -100,13 +114,32 @@ function drawBeam(ctx, a, b, kind) {
     return;
   }
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  // Grain / rivets along the beam.
+  // Grain / rivets along the beam: two grain lines so wood reads as planks
+  // with texture, a knot on long beams, a bright edge on steel.
   ctx.strokeStyle = mat.dark;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(a.x + nx * 2, a.y + ny * 2);
   ctx.lineTo(b.x + nx * 2, b.y + ny * 2);
   ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(a.x - nx * 2, a.y - ny * 2);
+  ctx.lineTo(b.x - nx * 2, b.y - ny * 2);
+  ctx.stroke();
+  if (kind === 'wood' && len > 60) {
+    ctx.fillStyle = mat.dark;
+    ctx.beginPath();
+    ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, 4, 2.4, Math.atan2(dy, dx), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (kind === 'steel') {
+    ctx.strokeStyle = mat.light;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(a.x - nx * 1.5, a.y - ny * 1.5);
+    ctx.lineTo(b.x - nx * 1.5, b.y - ny * 1.5);
+    ctx.stroke();
+  }
   if (kind === 'steel') {
     ctx.fillStyle = mat.light;
     for (let t = 0.25; t < 1; t += 0.25) {
@@ -166,11 +199,15 @@ function drawPoint(ctx, p) {
   ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.45, 0, Math.PI * 2); ctx.fill();
 }
 
-export function drawWorld(ctx, world, level, ui) {
+export function drawWorld(ctx, world, level, ui, camera) {
   // Lift the whole scene 46px so structures sitting on the ground clear the
   // bottom toolbar instead of hiding behind it.
   ctx.save();
   ctx.translate(0, -46);
+  // Shot camera: a zoom around a focus point, applied to the world layer
+  // only — the HUD and toolbar below stay full-frame and unscaled. In
+  // normal play camera is null and the view is the whole 1280x720 world.
+  applyCamera(ctx, camera);
   drawSky(ctx, world.time);
   drawGround(ctx, world);
   // Flag on the target cliff.
@@ -185,11 +222,11 @@ export function drawWorld(ctx, world, level, ui) {
     ctx.fillText('FLAG', fx + 6, fy - 118);
   }
   if (level.id === 'tower') {
+    // Dashed build line only here; the label pill is drawn after the
+    // points below so a wrecking ball can never cover its text.
     ctx.strokeStyle = 'rgba(226,84,62,0.9)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
     ctx.beginPath(); ctx.moveTo(420, WORLD.groundY - 300); ctx.lineTo(860, WORLD.groundY - 300); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = '#e2543e'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('BUILD ABOVE THIS LINE', 430, WORLD.groundY - 308);
   }
   // (The gap label used to sit on the ground line here and print over the
   // bridge deck and cart; the HUD goal already names the gap, so no label.)
@@ -211,6 +248,16 @@ export function drawWorld(ctx, world, level, ui) {
     ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  // Build-line label, drawn last so it is always on top: on a dark pill
+  // above the line's right end, clear of the tower top (which has fallen
+  // to just below the pill) and of the wrecking ball flying in from the
+  // left (which crossed the old left-end label).
+  if (level.id === 'tower') {
+    ctx.fillStyle = 'rgba(16,32,54,0.78)';
+    roundRect(ctx, 700, WORLD.groundY - 346, 212, 26, 7); ctx.fill();
+    ctx.fillStyle = '#ffb3a0'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('BUILD ABOVE THIS LINE', 710, WORLD.groundY - 328);
+  }
   ctx.restore();
   drawHud(ctx, world, level, ui);
   drawToolbar(ctx, ui);
@@ -230,7 +277,7 @@ function drawHud(ctx, world, level, ui) {
   ctx.font = '15px sans-serif';
   ctx.fillText(level.goal, 250, 40);
   ctx.fillStyle = level.state === 'won' ? '#7be07b' : level.state === 'lost' ? '#ff8a70' : '#ffd94d';
-  ctx.font = 'bold 15px sans-serif';
+  ctx.font = 'bold 16px sans-serif';
   ctx.fillText(level.state === 'build' ? 'BUILD — press SPACE to run' : level.message || level.state.toUpperCase(), 250, 62);
   // Score panel top-right.
   ctx.fillStyle = 'rgba(16,32,54,0.88)';
@@ -269,8 +316,15 @@ function drawToolbar(ctx, ui) {
   roundRect(ctx, bx + 94, y + 8, 84, 38, 8); ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.fillText('↺ CLEAR', bx + 136, y + 32);
-  ctx.fillStyle = '#bcd6e8'; ctx.font = '12px sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('Levels: Q/W/E free · drag to build · SPACE run · R reset', 24, y - 8);
+  // Control hint on a dark pill: the old bare 12px grey text on grass was
+  // nearly invisible at contact-sheet scale.
+  const hint = 'Levels: Q/W/E free · drag to build · SPACE run · R reset';
+  ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left';
+  const hw = ctx.measureText(hint).width;
+  ctx.fillStyle = 'rgba(16,32,54,0.72)';
+  roundRect(ctx, 16, y - 26, hw + 16, 20, 7); ctx.fill();
+  ctx.fillStyle = '#e8f2fa';
+  ctx.fillText(hint, 24, y - 12);
 }
 
 function drawGhost(ctx, ui) {

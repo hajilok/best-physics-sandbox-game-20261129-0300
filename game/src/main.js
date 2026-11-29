@@ -28,6 +28,7 @@ class Game {
     this.world = new PhysicsWorld();
     this.level = setupLevel(this.world, 'bridge');
     this.ui = { tool: 'beam', running: false, breaks: 0, score: 0, grade: '—', ghost: null };
+    this.camera = null; // shot-mode zoom (shots.js); null = whole world in play
     this.partsBuilt = 0;
     this.runStart = 0;
     this.world.onBreak = () => { this.ui.breaks++; sfx.snap(); };
@@ -106,7 +107,7 @@ class Game {
         this.finish({ win: false, text: 'Time up — rebuild and try again.' });
       }
     }
-    drawWorld(ctx, w, this.level, this.ui);
+    drawWorld(ctx, w, this.level, this.ui, this.camera);
   }
 }
 
