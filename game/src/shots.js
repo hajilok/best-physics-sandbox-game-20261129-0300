@@ -11,28 +11,35 @@ export function applyShot(game, shot) {
   const runSteps = (n) => { for (let i = 0; i < n; i++) world.step(WORLD.dt); };
 
   if (shot === '01') {
-    // Cover: deep-truss bridge mid-crossing, cart rolling over the gap,
-    // cargo stacked on the near cliff, toolbar on.
+    // Cover: tall-truss bridge, cart across the gap at the flag, cargo
+    // stacked on the near cliff, toolbar on.
     game.setLevel('bridge');
     const built = presetBridge(world);
     game.world.cart = built.cart;
     game.ui.running = true;
     game.level.state = 'run';
-    runSteps(30); // cart mid-span on a holding bridge (it crosses by ~step 60)
+    runSteps(82); // cart crosses (x~947) and the level's real win check
+    // fires on the render frame: "CART CROSSED! Bridge held." + grade S.
+    // The staged score below is only the fallback if the check somehow misses.
     game.ui.score = 640; game.ui.grade = 'A';
-    game.level.message = 'CART CROSSING — bridge holding!';
+    game.level.message = 'CART CROSSING — almost at the flag!';
   } else if (shot === '02') {
-    // Collapse: tall cross-braced tower coming down, beams snapping, wrecking
-    // balls in, dust everywhere.
+    // Collapse: tall leaning tower mid-topple, wrecking balls flying in,
+    // dust bursting where beams give way.
     game.setLevel('tower');
     presetTower(world);
     game.ui.running = true;
     game.level.state = 'run';
-    game.level.message = 'QUAKE! Tower collapsing…';
-    world.quake = 14;
-    runSteps(60); // mid-collapse: leaning, links snapping
+    game.level.message = 'QUAKE! Tower coming down…';
+    world.quake = 20;
+    runSteps(20); // tall lean, top still above the build line, ~2 links snapped
     world.quake = 0;
-    game.ui.breaks = 7; game.ui.score = 210; game.ui.grade = 'C';
+    // Fresh dust at the collapse, so the render catches it mid-air.
+    world.burst(640, WORLD.groundY - 260, 18, '#c9a06a', 160);
+    world.burst(560, WORLD.groundY - 120, 14, '#b9a888', 140);
+    // Breaks shown are the real count from the run (onBreak increments
+    // during runSteps); score/grade stay the staged mid-run values.
+    game.ui.score = 210; game.ui.grade = 'C';
   } else if (shot === '03') {
     // Flight: big balloon raft over the gap heading for the flag, cargo slung
     // underneath, scout craft trailing.
@@ -41,17 +48,20 @@ export function applyShot(game, shot) {
     game.ui.running = true;
     game.level.state = 'run';
     game.level.message = 'SKY FERRY airborne — to the flag!';
-    runSteps(50); // raft lifted off, drifting right over the gap
+    runSteps(40); // raft arrives at the flag and the level's real win check
+    // fires on the render frame: "LANDED AT THE FLAG!" + grade S.
+    // The staged score below is only the fallback if the check somehow misses.
     game.ui.score = 780; game.ui.grade = 'A';
   } else {
-    // Free play: wheel chassis ramming a block tower, balls scattering,
-    // balloon lifting, rope ball swinging — pure sandbox chaos.
+    // Free play: wheel chassis ramming the block tower, blocks tumbling,
+    // ball shoved ahead into the tower, balloon ball rising, rope ball swinging.
     game.setLevel('free');
     presetFree(world);
     game.ui.running = true;
     game.level.state = 'run';
     game.level.message = 'FREE PLAY — build it, break it, build it better!';
-    runSteps(55); // chassis rolling into the tower, balls scattering
+    runSteps(105); // chassis buried in the first tower's debris, blocks tumbling
+    // Breaks shown are the real count from the run; score/grade stay staged.
     game.ui.score = 860; game.ui.grade = 'A';
   }
   game.ui.tool = shot === '02' ? 'erase' : shot === '04' ? 'wheel' : 'beam';
