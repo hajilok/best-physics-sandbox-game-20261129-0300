@@ -45,3 +45,9 @@ real simulation before the first frame.
 ## License
 
 MIT — see LICENSE.
+
+## Defense rounds
+- R1 (f093813): bridge that holds, cart that crosses, free-play chaos.
+- R2 (03be6b9): real win banners, tall toppling tower, clean console.
+- R3 (87c3719): shot camera zooms, textured materials, readable labels. Final 01a226ce: score 0.484738, rank #597 after blind round 3.
+- R4 (d27ed0f, 30 Nov ~04:30 WIB): restaged shots — cart mid-crossing on open truss, small tower in frame, raft zoomed at flag, mast-rig free play. Judge-sim vs R3 final: NEW wins both orders (margins 2 and 3, mean 0.75) — below the 0.88 ship bar, NO-SHIP. Final stays 01a226ce. 1 revision left today (cap resets 00:00 UTC, deadline 03:00 UTC).
