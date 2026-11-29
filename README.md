@@ -51,3 +51,4 @@ MIT — see LICENSE.
 - R2 (03be6b9): real win banners, tall toppling tower, clean console.
 - R3 (87c3719): shot camera zooms, textured materials, readable labels. Final 01a226ce: score 0.484738, rank #597 after blind round 3.
 - R4 (d27ed0f, 30 Nov ~04:30 WIB): restaged shots — cart mid-crossing on open truss, small tower in frame, raft zoomed at flag, mast-rig free play. Judge-sim vs R3 final: NEW wins both orders (margins 2 and 3, mean 0.75) — below the 0.88 ship bar, NO-SHIP. Final stays 01a226ce. 1 revision left today (cap resets 00:00 UTC, deadline 03:00 UTC).
+- R5 (30 Nov ~05:00 WIB): diorama scenery layer — new game/src/scenery.js (snow-capped mountains, windmill, hill pines/round trees/bushes, meadow flowers, river with waves in the bridge/ferry gaps), 12 clouds, all 4 shots restaged. Judge-sim vs final: NEW wins both orders (margins 2 and 2, mean 0.70) — below the 0.85 defense bar, NO-SHIP. Final stays 01a226ce (score 0.468898, rank #597/50).

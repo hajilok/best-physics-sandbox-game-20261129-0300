@@ -2,6 +2,7 @@
 // toolbar — all drawn on one canvas so screenshots show the real game.
 import { WORLD, MATERIALS, TOOLS, LEVELS } from './config.js';
 import { applyCamera } from './camera.js';
+import { drawScenery, drawMountains } from './scenery.js';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -33,12 +34,13 @@ export function drawSky(ctx, time) {
   ctx.beginPath(); ctx.arc(sx, sy, 34, 0, Math.PI * 2); ctx.fill();
   // Drifting clouds.
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  for (let i = 0; i < 8; i++) {
-    const cx = ((i * 210 + time * 12) % 1500) - 110;
-    const cy = 48 + (i % 4) * 52;
+  for (let i = 0; i < 12; i++) {
+    const cx = ((i * 150 + time * 12) % 1500) - 110;
+    const cy = 40 + (i % 5) * 44;
+    const s = 0.7 + (i % 3) * 0.25;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 62, 20, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 34, cy + 8, 44, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 62 * s, 20 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 34 * s, cy + 8, 44 * s, 16 * s, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   // Birds crossing the sky.
@@ -53,8 +55,9 @@ export function drawSky(ctx, time) {
     ctx.quadraticCurveTo(bx + 3, by - 7, bx + 9, by);
     ctx.stroke();
   }
-  // Distant hills (drawn past the frame edges so a zoomed camera never
-  // shows a gap at the sides).
+  // Distant mountains with snow caps, then the green hills: the sky gets
+  // a horizon instead of a flat gradient.
+  drawMountains(ctx);
   ctx.fillStyle = '#8fb573';
   ctx.beginPath();
   ctx.moveTo(-600, 560);
@@ -210,6 +213,7 @@ export function drawWorld(ctx, world, level, ui, camera) {
   applyCamera(ctx, camera);
   drawSky(ctx, world.time);
   drawGround(ctx, world);
+  drawScenery(ctx, world, level);
   // Flag on the target cliff.
   if (level.flag) {
     const fx = level.flag.x, fy = level.flag.y;
